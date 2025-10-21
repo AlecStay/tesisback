@@ -1,0 +1,232 @@
+################################################################################
+# LARAVEL
+################################################################################
+
+# Environment variables
+.env
+.env.backup
+.env.local
+.env.*.local
+.env.production
+.env.production.local
+.env.development.local
+
+# Laravel specific
+/vendor
+/node_modules
+/public/build
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+/storage/logs
+/storage/framework/cache
+/storage/framework/sessions
+/storage/framework/views
+/bootstrap/cache
+
+# Database
+database.sqlite
+database.sqlite-shm
+database.sqlite-wal
+*.db
+*.sqlite
+*.sqlite-journal
+
+# Cache
+.phpunit.result.cache
+/.phpunit.cache
+.phpactor.json
+
+# Testing
+/tests/coverage
+
+################################################################################
+# IDE & EDITOR
+################################################################################
+
+# VS Code
+/.vscode
+/.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# PHPStorm / IntelliJ
+/.idea
+/.idea/*
+*.iml
+*.iws
+*.ipr
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim
+.vim
+.vimrc
+*.swp
+*.swo
+*~
+.netrwhist
+
+# Nova
+/.nova
+
+# Fleet
+/.fleet
+
+# Zed
+/.zed
+
+# Atom
+.atom
+.vscode-server
+
+################################################################################
+# OS
+################################################################################
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+*.DS_Store
+.idea/
+._*
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# Linux
+.trash-*
+
+################################################################################
+# DEVELOPMENT & TOOLS
+################################################################################
+
+# Logs
+*.log
+logs/
+*.log.*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Package managers
+/node_modules
+/dist
+/build
+package-lock.json
+yarn.lock
+
+# Composer
+auth.json
+composer.lock (opcional - algunos prefieren incluirlo)
+
+# API Testing
+tokens.json
+*.postman_collection.json
+.insomnia/
+Rest_Client.env.json
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*.bak
+*~
+
+# Config files (secrets)
+.phpsec.yml
+.phpcpd.yml
+
+################################################################################
+# PRODUCTION/DEPLOYMENT
+################################################################################
+
+# Deployment
+Homestead.json
+Homestead.yaml
+vagrant/
+.vagrant/
+
+# Docker
+.docker/
+docker-compose.override.yml
+
+# Server configs
+.htaccess.bak
+.nginx.conf.bak
+apache2/
+
+################################################################################
+# NODE/NPM/WEBPACK
+################################################################################
+
+/node_modules
+/npm-debug.log
+/yarn-error.log
+dist/
+build/
+.parcel-cache
+.cache
+
+################################################################################
+# EDITOR TEMP FILES
+################################################################################
+
+# Backup files
+*.backup
+*.bak
+*.tmp
+
+# System files
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+################################################################################
+# CUSTOM PROJECT FILES
+################################################################################
+
+# Test data
+/tests/data/*.csv
+/tests/data/*.xlsx
+
+# Upload directories (except placeholder)
+/public/uploads/*
+!/public/uploads/.gitkeep
+
+# Generated files
+/public/docs
+/public/api-docs
+
+# Local environment overrides
+.env.local
+.env.*.local
+
+# IDE specific
+.phpstorm.meta.php
+_ide_helper.php
+_ide_helper_models.php
+
+################################################################################
+# OPTIONAL: OS Specific backup files
+################################################################################
+
+# Windows shortcuts
+*.lnk
+
+# macOS Finder
+.DS_Store
+.AppleDouble
+.LSOverride

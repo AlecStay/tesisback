@@ -1,0 +1,510 @@
+╔═══════════════════════════════════════════════════════════════════════════════╗
+║                        API DOCUMENTATION - ENDPOINTS                          ║
+║                                                                               ║
+║  Base URL: http://localhost:8000/api                                         ║
+║  Version: 1.0                                                                 ║
+║  Format: JSON                                                                 ║
+║  Auth: Laravel Sanctum (Bearer Tokens - 30 días)                            ║
+╚═══════════════════════════════════════════════════════════════════════════════╝
+
+
+═══════════════════════════════════════════════════════════════════════════════
+TABLA DE CONTENIDOS
+═══════════════════════════════════════════════════════════════════════════════
+
+1. Autenticación (Auth)
+2. Roles (SuperAdmin only)
+3. Permisos (SuperAdmin only)
+4. Cargos (Admin+)
+5. Departamentos (Admin+)
+6. Usuarios (Admin+)
+7. Espacios (Admin+)
+8. Mobiliarios (Admin+)
+9. Eventos Internos (Admin+)
+10. Horarios (Públicas)
+11. Códigos de Respuesta
+12. Formatos de Error
+
+
+═══════════════════════════════════════════════════════════════════════════════
+1. AUTENTICACIÓN (AUTH)
+═══════════════════════════════════════════════════════════════════════════════
+
+📌 REGISTRAR NUEVO USUARIO
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ POST /api/auth/register                                                     │
+│ Autenticación: NO requerida                                                 │
+│ Rate Limit: 5 intentos/minuto                                               │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ REQUEST BODY:                                                               │
+│ {                                                                            │
+│   "nombres_completos": "string (required, max:255)",                        │
+│   "email": "string (required, email, unique)",                              │
+│   "tipo_identificacion": "string (cedula|pasaporte|extranjeria)",           │
+│   "identificacion": "string (required, unique, max:50)",                    │
+│   "telefono": "string (optional, max:20)",                                  │
+│   "contraseña": "string (required, min:8)",                                 │
+│   "contraseña_confirmation": "string (required, must match)"                │
+│ }                                                                            │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ SUCCESS RESPONSE (201):                                                     │
+│ {                                                                            │
+│   "success": true,                                                          │
+│   "message": "Usuario registrado exitosamente. Ahora puedes iniciar sesión",│
+│   "data": {                                                                 │
+│     "usuario": {                                                            │
+│       "id_usuario": 5,                                                      │
+│       "nombres_completos": "Juan Pérez",                                    │
+│       "email": "juan@email.com",                                            │
+│       "cargo": "Usuario",                                                   │
+│       "departamento": "General",                                            │
+│       "activo": true                                                        │
+│     }                                                                        │
+│   }                                                                          │
+│ }                                                                            │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ ERROR RESPONSE (422):                                                       │
+│ {                                                                            │
+│   "success": false,                                                         │
+│   "message": "Error de validación",                                         │
+│   "errors": {                                                               │
+│     "email": ["El email ya existe en el sistema"]                           │
+│   }                                                                          │
+│ }                                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+📌 INICIAR SESIÓN
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ POST /api/auth/login                                                        │
+│ Autenticación: NO requerida                                                 │
+│ Rate Limit: 10 intentos/minuto                                              │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ REQUEST BODY:                                                               │
+│ {                                                                            │
+│   "email": "string (required, email)",                                      │
+│   "contraseña": "string (required)"                                         │
+│ }                                                                            │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ SUCCESS RESPONSE (200):                                                     │
+│ {                                                                            │
+│   "success": true,                                                          │
+│   "message": "Login exitoso",                                               │
+│   "data": {                                                                 │
+│     "usuario": {                                                            │
+│       "id_usuario": 1,                                                      │
+│       "nombres_completos": "Admin User",                                    │
+│       "email": "admin@universidad.edu.co",                                  │
+│       "rol": "SuperAdmin",                                                  │
+│       "activo": true                                                        │
+│     },                                                                      │
+│     "access_token": "13|dnQ6oPesrZUu2NMWPdaBQkVcPPk...",                  │
+│     "token_type": "Bearer"                                                  │
+│   }                                                                          │
+│ }                                                                            │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ ERROR RESPONSE (401):                                                       │
+│ {                                                                            │
+│   "success": false,                                                         │
+│   "message": "Credenciales inválidas"                                       │
+│ }                                                                            │
+│                                                                              │
+│ ERROR RESPONSE (403):                                                       │
+│ {                                                                            │
+│   "success": false,                                                         │
+│   "message": "Usuario inactivo. Contacte al administrador."                 │
+│ }                                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+📌 OBTENER INFORMACIÓN DEL USUARIO ACTUAL
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ GET /api/auth/me                                                            │
+│ Autenticación: REQUERIDA (Bearer Token)                                     │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ HEADERS:                                                                    │
+│ Authorization: Bearer {access_token}                                        │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ SUCCESS RESPONSE (200):                                                     │
+│ {                                                                            │
+│   "success": true,                                                          │
+│   "data": {                                                                 │
+│     "usuario": {                                                            │
+│       "id_usuario": 1,                                                      │
+│       "nombres_completos": "Admin User",                                    │
+│       "email": "admin@universidad.edu.co",                                  │
+│       "tipo_identificacion": "cedula",                                      │
+│       "identificacion": "1234567890",                                       │
+│       "telefono": "+573001234567",                                          │
+│       "rol": "SuperAdmin",                                                  │
+│       "activo": true,                                                       │
+│       "fecha_creacion": "2025-09-01T10:00:00Z"                             │
+│     }                                                                        │
+│   }                                                                          │
+│ }                                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+📌 CERRAR SESIÓN
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ POST /api/auth/logout                                                       │
+│ Autenticación: REQUERIDA (Bearer Token)                                     │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ HEADERS:                                                                    │
+│ Authorization: Bearer {access_token}                                        │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ SUCCESS RESPONSE (200):                                                     │
+│ {                                                                            │
+│   "success": true,                                                          │
+│   "message": "Logout exitoso"                                               │
+│ }                                                                            │
+│                                                                              │
+│ ⚠️ IMPORTANTE: Elimina el token del lado del cliente después                │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+
+═══════════════════════════════════════════════════════════════════════════════
+2. ROLES (SuperAdmin only)
+═══════════════════════════════════════════════════════════════════════════════
+
+📌 LISTAR TODOS LOS ROLES
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ GET /api/admin/roles                                                        │
+│ Autenticación: REQUERIDA (Bearer Token)                                     │
+│ Permiso: SuperAdmin                                                         │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ HEADERS:                                                                    │
+│ Authorization: Bearer {access_token}                                        │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ SUCCESS RESPONSE (200):                                                     │
+│ {                                                                            │
+│   "roles": [                                                                │
+│     {                                                                        │
+│       "id_rol": 1,                                                          │
+│       "nombre_rol": "SuperAdmin",                                           │
+│       "permisos": [                                                         │
+│         {                                                                    │
+│           "id_permiso": 1,                                                  │
+│           "nombre_permiso": "crear_roles"                                   │
+│         }                                                                    │
+│       ]                                                                      │
+│     }                                                                        │
+│   ],                                                                         │
+│   "total": 3                                                                │
+│ }                                                                            │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ ERROR RESPONSE (403):                                                       │
+│ {                                                                            │
+│   "error": "Solo el Super Administrador puede ver roles"                    │
+│ }                                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+📌 CREAR NUEVO ROL
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ POST /api/admin/roles                                                       │
+│ Autenticación: REQUERIDA (Bearer Token)                                     │
+│ Permiso: SuperAdmin                                                         │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ REQUEST BODY:                                                               │
+│ {                                                                            │
+│   "nombre_rol": "string (required, unique, max:50)"                         │
+│ }                                                                            │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ SUCCESS RESPONSE (201):                                                     │
+│ {                                                                            │
+│   "message": "Rol creado exitosamente",                                     │
+│   "rol": {                                                                  │
+│     "id_rol": 4,                                                            │
+│     "nombre_rol": "Auditor"                                                 │
+│   }                                                                          │
+│ }                                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+📌 ASIGNAR PERMISOS A UN ROL
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ POST /api/admin/roles/{id}/permisos                                         │
+│ Autenticación: REQUERIDA (Bearer Token)                                     │
+│ Permiso: SuperAdmin                                                         │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ REQUEST BODY:                                                               │
+│ {                                                                            │
+│   "permisos": [1, 2, 3]  // Array de IDs de permisos                       │
+│ }                                                                            │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ SUCCESS RESPONSE (200):                                                     │
+│ {                                                                            │
+│   "message": "Permisos asignados exitosamente",                             │
+│   "rol": {                                                                  │
+│     "id_rol": 2,                                                            │
+│     "nombre_rol": "Administrador",                                          │
+│     "permisos": [                                                           │
+│       {"id_permiso": 1, "nombre_permiso": "crear_usuarios"},               │
+│       {"id_permiso": 2, "nombre_permiso": "editar_usuarios"}               │
+│     ]                                                                        │
+│   }                                                                          │
+│ }                                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+
+═══════════════════════════════════════════════════════════════════════════════
+3. PERMISOS (SuperAdmin only)
+═══════════════════════════════════════════════════════════════════════════════
+
+📌 LISTAR TODOS LOS PERMISOS
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ GET /api/admin/permisos                                                     │
+│ Autenticación: REQUERIDA (Bearer Token)                                     │
+│ Permiso: SuperAdmin                                                         │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ SUCCESS RESPONSE (200):                                                     │
+│ {                                                                            │
+│   "permisos": [                                                             │
+│     {"id_permiso": 1, "nombre_permiso": "crear_roles"},                    │
+│     {"id_permiso": 2, "nombre_permiso": "editar_roles"},                   │
+│     {"id_permiso": 3, "nombre_permiso": "eliminar_roles"}                  │
+│   ],                                                                         │
+│   "total": 15                                                               │
+│ }                                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+📌 CREAR NUEVO PERMISO
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ POST /api/admin/permisos                                                    │
+│ Autenticación: REQUERIDA (Bearer Token)                                     │
+│ Permiso: SuperAdmin                                                         │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ REQUEST BODY:                                                               │
+│ {                                                                            │
+│   "nombre_permiso": "string (required, unique, max:100)"                    │
+│ }                                                                            │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ SUCCESS RESPONSE (201):                                                     │
+│ {                                                                            │
+│   "message": "Permiso creado exitosamente",                                 │
+│   "permiso": {                                                              │
+│     "id_permiso": 16,                                                       │
+│     "nombre_permiso": "ver_reportes"                                        │
+│   }                                                                          │
+│ }                                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+
+═══════════════════════════════════════════════════════════════════════════════
+4. CARGOS (Admin+)
+═══════════════════════════════════════════════════════════════════════════════
+
+📌 LISTAR TODOS LOS CARGOS
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ GET /api/admin/cargos                                                       │
+│ Autenticación: REQUERIDA (Bearer Token)                                     │
+│ Permiso: Admin+ (Administrador, SuperAdmin)                                 │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ SUCCESS RESPONSE (200):                                                     │
+│ {                                                                            │
+│   "cargos": [                                                               │
+│     {                                                                        │
+│       "id_cargo": 1,                                                        │
+│       "nombre_cargo": "Usuario",                                            │
+│       "usuarios": []                                                        │
+│     },                                                                      │
+│     {                                                                        │
+│       "id_cargo": 2,                                                        │
+│       "nombre_cargo": "Profesor",                                           │
+│       "usuarios": [                                                         │
+│         {"id_usuario": 5, "nombres_completos": "Juan Pérez"}               │
+│       ]                                                                      │
+│     }                                                                        │
+│   ],                                                                         │
+│   "total": 5                                                                │
+│ }                                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+📌 CREAR NUEVO CARGO
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ POST /api/admin/cargos                                                      │
+│ Autenticación: REQUERIDA (Bearer Token)                                     │
+│ Permiso: Admin+                                                             │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ REQUEST BODY:                                                               │
+│ {                                                                            │
+│   "nombre_cargo": "string (required, unique, max:100)"                      │
+│ }                                                                            │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ SUCCESS RESPONSE (201):                                                     │
+│ {                                                                            │
+│   "message": "Cargo creado exitosamente",                                   │
+│   "cargo": {                                                                │
+│     "id_cargo": 3,                                                          │
+│     "nombre_cargo": "Coordinador"                                           │
+│   }                                                                          │
+│ }                                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+
+═══════════════════════════════════════════════════════════════════════════════
+5. DEPARTAMENTOS (Admin+)
+═══════════════════════════════════════════════════════════════════════════════
+
+📌 LISTAR DEPARTAMENTOS ACTIVOS (Público)
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ GET /api/departamentos                                                      │
+│ Autenticación: REQUERIDA (Bearer Token)                                     │
+│ Permiso: Cualquier usuario autenticado                                      │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ SUCCESS RESPONSE (200):                                                     │
+│ {                                                                            │
+│   "departamentos": [                                                        │
+│     {                                                                        │
+│       "id_departamento": 1,                                                 │
+│       "nombre_departamento": "General",                                     │
+│       "nomenclatura": "GEN",                                                │
+│       "activo": true                                                        │
+│     }                                                                        │
+│   ],                                                                         │
+│   "total": 1                                                                │
+│ }                                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+📌 LISTAR TODOS LOS DEPARTAMENTOS (Admin)
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ GET /api/admin/departamentos                                                │
+│ Autenticación: REQUERIDA (Bearer Token)                                     │
+│ Permiso: Admin+                                                             │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ SUCCESS RESPONSE (200):                                                     │
+│ {                                                                            │
+│   "departamentos": [                                                        │
+│     {...},                                                                  │
+│     {                                                                        │
+│       "id_departamento": 2,                                                 │
+│       "nombre_departamento": "Inactivo",                                    │
+│       "nomenclatura": "INA",                                                │
+│       "activo": false                                                       │
+│     }                                                                        │
+│   ],                                                                         │
+│   "total": 2                                                                │
+│ }                                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+📌 CREAR NUEVO DEPARTAMENTO
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ POST /api/admin/departamentos                                               │
+│ Autenticación: REQUERIDA (Bearer Token)                                     │
+│ Permiso: Admin+                                                             │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ REQUEST BODY:                                                               │
+│ {                                                                            │
+│   "nombre_departamento": "string (required, unique, max:150)",              │
+│   "nomenclatura": "string (required, unique, max:10)",                      │
+│   "activo": "boolean (default: true)"                                       │
+│ }                                                                            │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ SUCCESS RESPONSE (201):                                                     │
+│ {                                                                            │
+│   "message": "Departamento creado exitosamente",                            │
+│   "departamento": {                                                         │
+│     "id_departamento": 2,                                                   │
+│     "nombre_departamento": "Ingeniería",                                    │
+│     "nomenclatura": "ING",                                                  │
+│     "activo": true                                                          │
+│   }                                                                          │
+│ }                                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+
+═══════════════════════════════════════════════════════════════════════════════
+6. HORARIOS (Público - Cualquier usuario autenticado)
+═══════════════════════════════════════════════════════════════════════════════
+
+📌 LISTAR TODOS LOS HORARIOS
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ GET /api/horarios                                                           │
+│ Autenticación: REQUERIDA (Bearer Token)                                     │
+│ Permiso: Cualquier usuario autenticado                                      │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ SUCCESS RESPONSE (200):                                                     │
+│ {                                                                            │
+│   "horarios": [                                                             │
+│     {                                                                        │
+│       "id_horario": 1,                                                      │
+│       "hora_inicio": "08:00",                                               │
+│       "hora_fin": "10:00",                                                  │
+│       "disponible": true                                                    │
+│     }                                                                        │
+│   ],                                                                         │
+│   "total": 10                                                               │
+│ }                                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+📌 OBTENER HORARIO ESPECÍFICO
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ GET /api/horarios/{id}                                                      │
+│ Autenticación: REQUERIDA (Bearer Token)                                     │
+│ Permiso: Cualquier usuario autenticado                                      │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ SUCCESS RESPONSE (200):                                                     │
+│ {                                                                            │
+│   "horario": {                                                              │
+│     "id_horario": 1,                                                        │
+│     "hora_inicio": "08:00",                                                 │
+│     "hora_fin": "10:00",                                                    │
+│     "disponible": true                                                      │
+│   }                                                                          │
+│ }                                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+
+═══════════════════════════════════════════════════════════════════════════════
+11. CÓDIGOS DE RESPUESTA HTTP
+═══════════════════════════════════════════════════════════════════════════════
+
+| Código | Significado | Cuándo |
+|--------|-------------|--------|
+| 200 | OK | Operación exitosa |
+| 201 | Created | Recurso creado exitosamente |
+| 400 | Bad Request | Solicitud malformada |
+| 401 | Unauthorized | No autenticado o token inválido |
+| 403 | Forbidden | Autenticado pero sin permisos |
+| 404 | Not Found | Recurso no existe |
+| 422 | Unprocessable Entity | Validación fallida |
+| 500 | Internal Server Error | Error del servidor |
+
+
+═══════════════════════════════════════════════════════════════════════════════
+12. FORMATOS DE ERROR
+═══════════════════════════════════════════════════════════════════════════════
+
+ERROR DE VALIDACIÓN (422):
+{
+  "success": false,
+  "message": "Error de validación",
+  "errors": {
+    "email": ["El email ya existe en el sistema"],
+    "contraseña": ["La contraseña debe tener al menos 8 caracteres"]
+  }
+}
+
+ERROR DE AUTENTICACIÓN (401):
+{
+  "success": false,
+  "message": "Credenciales inválidas"
+}
+
+ERROR DE PERMISOS (403):
+{
+  "error": "Solo el Super Administrador puede ver roles"
+}
+
+ERROR DE RECURSO NO ENCONTRADO (404):
+{
+  "error": "Rol no encontrado"
+}
+
+ERROR INTERNO (500):
+{
+  "success": false,
+  "message": "Error al registrar usuario",
+  "error": "Database error details (solo en desarrollo)"
+}
+
+
+═══════════════════════════════════════════════════════════════════════════════
+FIN - API DOCUMENTATION
+═══════════════════════════════════════════════════════════════════════════════

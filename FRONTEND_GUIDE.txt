@@ -1,0 +1,748 @@
+╔═══════════════════════════════════════════════════════════════════════════════╗
+║                    GUÍA PARA FRONTEND - CÓMO USAR LA API                     ║
+║                                                                               ║
+║  Documentación para desarrolladores Frontend                                 ║
+║  Última actualización: Octubre 20, 2025                                      ║
+║  API Version: 1.0                                                             ║
+╚═══════════════════════════════════════════════════════════════════════════════╝
+
+
+═══════════════════════════════════════════════════════════════════════════════
+TABLA DE CONTENIDOS
+═══════════════════════════════════════════════════════════════════════════════
+
+1. Configuración Inicial
+2. Autenticación
+3. Manejo de Tokens
+4. Llamadas a Endpoints
+5. Manejo de Errores
+6. Flujos Típicos
+7. Ejemplos de Código (JavaScript/React)
+8. Checklist de Implementación
+
+
+═══════════════════════════════════════════════════════════════════════════════
+1. CONFIGURACIÓN INICIAL
+═══════════════════════════════════════════════════════════════════════════════
+
+BASE URL: http://localhost:8000/api
+
+En producción cambiar a tu dominio:
+https://mi-api.com/api
+
+HEADERS POR DEFECTO:
+{
+  "Content-Type": "application/json",
+  "Accept": "application/json"
+}
+
+TIEMPO DE TOKEN: 30 días (43200 minutos)
+DESPUÉS DE 30 DÍAS: El token expira y debe loguearse de nuevo
+
+
+═══════════════════════════════════════════════════════════════════════════════
+2. AUTENTICACIÓN
+═══════════════════════════════════════════════════════════════════════════════
+
+PASO 1: REGISTRARSE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+curl -X POST http://localhost:8000/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "nombres_completos": "Juan Pérez",
+    "email": "juan@email.com",
+    "tipo_identificacion": "cedula",
+    "identificacion": "12345678",
+    "telefono": "3001234567",
+    "contraseña": "MiPassword123",
+    "contraseña_confirmation": "MiPassword123"
+  }'
+
+✅ RESPUESTA EXITOSA (201):
+{
+  "success": true,
+  "message": "Usuario registrado exitosamente. Ahora puedes iniciar sesión.",
+  "data": {
+    "usuario": {
+      "id_usuario": 5,
+      "nombres_completos": "Juan Pérez",
+      "email": "juan@email.com",
+      "cargo": "Usuario",
+      "departamento": "General",
+      "activo": true
+    }
+  }
+}
+
+❌ ERRORES COMUNES:
+- Email ya existe → 422 Validation Error
+- Contraseñas no coinciden → 422 Validation Error
+- Campos faltantes → 422 Validation Error
+
+
+PASO 2: INICIAR SESIÓN (LOGIN)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+curl -X POST http://localhost:8000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "juan@email.com",
+    "contraseña": "MiPassword123"
+  }'
+
+✅ RESPUESTA EXITOSA (200):
+{
+  "success": true,
+  "message": "Login exitoso",
+  "data": {
+    "usuario": {
+      "id_usuario": 5,
+      "nombres_completos": "Juan Pérez",
+      "email": "juan@email.com",
+      "rol": "Usuario",
+      "activo": true
+    },
+    "access_token": "13|dnQ6oPesrZUu2NMWPdaBQkVcPPk7yXpnq4LzKL9v32f...",
+    "token_type": "Bearer"
+  }
+}
+
+⚠️ IMPORTANTE: Guarda el access_token en localStorage o sessionStorage
+
+
+═══════════════════════════════════════════════════════════════════════════════
+3. MANEJO DE TOKENS
+═══════════════════════════════════════════════════════════════════════════════
+
+GUARDAR TOKEN EN CLIENTE:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+// Después del login exitoso:
+localStorage.setItem('auth_token', response.data.access_token);
+localStorage.setItem('user_role', response.data.usuario.rol);
+localStorage.setItem('user_id', response.data.usuario.id_usuario);
+
+// O en sessionStorage (se elimina al cerrar navegador):
+sessionStorage.setItem('auth_token', response.data.access_token);
+
+USAR TOKEN EN PETICIONES:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+curl -X GET http://localhost:8000/api/auth/me \
+  -H "Authorization: Bearer {access_token}" \
+  -H "Content-Type: application/json"
+
+⚠️ FORMATO CORRECTO: "Bearer {token}" con espacio
+
+
+ELIMINAR TOKEN (LOGOUT):
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+// 1. Llamar endpoint logout
+POST /api/auth/logout
+Authorization: Bearer {token}
+
+// 2. Eliminar del cliente
+localStorage.removeItem('auth_token');
+localStorage.removeItem('user_role');
+localStorage.removeItem('user_id');
+
+// 3. Redirigir a login
+window.location.href = '/login';
+
+
+VERIFICAR SI TOKEN ES VÁLIDO:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+// En el client, antes de cada petición protegida:
+const token = localStorage.getItem('auth_token');
+
+if (!token) {
+  // No hay token, redirigir a login
+  window.location.href = '/login';
+} else {
+  // Enviar petición con token
+  fetch('/api/endpoint', {
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  });
+}
+
+
+═══════════════════════════════════════════════════════════════════════════════
+4. LLAMADAS A ENDPOINTS
+═══════════════════════════════════════════════════════════════════════════════
+
+PATRÓN GENERAL DE PETICIÓN:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+// Obtener token
+const token = localStorage.getItem('auth_token');
+
+// Hacer petición
+fetch('http://localhost:8000/api/{endpoint}', {
+  method: 'GET|POST|PUT|DELETE',
+  headers: {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+    'Authorization': `Bearer ${token}`  // Solo si es protegida
+  },
+  body: JSON.stringify({...})  // Solo para POST/PUT
+})
+.then(response => response.json())
+.then(data => {
+  if (data.success) {
+    // Operación exitosa
+    console.log(data.data);
+  } else {
+    // Error
+    console.error(data.message);
+  }
+})
+.catch(error => console.error('Error:', error));
+
+
+EJEMPLO 1: OBTENER DATOS DEL USUARIO ACTUAL
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+const token = localStorage.getItem('auth_token');
+
+fetch('http://localhost:8000/api/auth/me', {
+  method: 'GET',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${token}`
+  }
+})
+.then(res => res.json())
+.then(data => {
+  console.log('Usuario:', data.data.usuario);
+  console.log('Rol:', data.data.usuario.rol);
+})
+.catch(err => console.error(err));
+
+
+EJEMPLO 2: LISTAR ROLES (Solo SuperAdmin)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+const token = localStorage.getItem('auth_token');
+
+fetch('http://localhost:8000/api/admin/roles', {
+  method: 'GET',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${token}`
+  }
+})
+.then(res => res.json())
+.then(data => {
+  if (data.error) {
+    alert('Acceso denegado: ' + data.error);
+  } else {
+    console.log('Roles:', data.roles);
+  }
+})
+.catch(err => console.error(err));
+
+
+EJEMPLO 3: CREAR NUEVO CARGO (Admin+)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+const token = localStorage.getItem('auth_token');
+
+fetch('http://localhost:8000/api/admin/cargos', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${token}`
+  },
+  body: JSON.stringify({
+    nombre_cargo: 'Coordinador'
+  })
+})
+.then(res => res.json())
+.then(data => {
+  if (data.message) {
+    console.log(data.message);
+    console.log('Cargo creado:', data.cargo);
+  }
+})
+.catch(err => console.error(err));
+
+
+═══════════════════════════════════════════════════════════════════════════════
+5. MANEJO DE ERRORES
+═══════════════════════════════════════════════════════════════════════════════
+
+ERROR 401 - NO AUTENTICADO:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+// Respuesta
+{
+  "success": false,
+  "message": "No autenticado"
+}
+
+// Acción del frontend:
+if (response.status === 401) {
+  // Limpiar localStorage
+  localStorage.removeItem('auth_token');
+  // Redirigir a login
+  window.location.href = '/login';
+}
+
+
+ERROR 403 - ACCESO DENEGADO:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+// Respuesta
+{
+  "error": "Solo el Super Administrador puede ver roles"
+}
+
+// Acción del frontend:
+if (response.status === 403) {
+  alert('No tienes permisos para acceder a esto');
+  // Volver a página anterior
+  window.history.back();
+}
+
+
+ERROR 422 - VALIDACIÓN FALLIDA:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+// Respuesta
+{
+  "success": false,
+  "message": "Error de validación",
+  "errors": {
+    "email": ["El email ya existe en el sistema"],
+    "contraseña": ["La contraseña debe tener al menos 8 caracteres"]
+  }
+}
+
+// Acción del frontend:
+if (response.status === 422) {
+  const errors = data.errors;
+  Object.keys(errors).forEach(field => {
+    console.error(`${field}: ${errors[field][0]}`);
+    // Mostrar en el formulario
+    document.getElementById(field).classList.add('is-invalid');
+  });
+}
+
+
+ERROR 500 - ERROR DEL SERVIDOR:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+// Respuesta
+{
+  "success": false,
+  "message": "Error al registrar usuario",
+  "error": "Database connection failed"
+}
+
+// Acción del frontend:
+if (response.status >= 500) {
+  alert('Error en el servidor. Intenta más tarde.');
+  // Registrar en logs
+  console.error('Server Error:', data);
+}
+
+
+═══════════════════════════════════════════════════════════════════════════════
+6. FLUJOS TÍPICOS
+═══════════════════════════════════════════════════════════════════════════════
+
+FLUJO 1: REGISTRO Y LOGIN
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Usuario llena formulario de registro
+   ├─ nombres_completos
+   ├─ email
+   ├─ tipo_identificacion
+   ├─ identificacion
+   ├─ telefono
+   ├─ contraseña
+   └─ contraseña_confirmation
+
+2. Frontend POST /api/auth/register
+   ├─ ✅ Exitoso → Mostrar "Registro exitoso, inicia sesión"
+   └─ ❌ Error → Mostrar errores de validación
+
+3. Usuario ingresa en login
+   ├─ email
+   └─ contraseña
+
+4. Frontend POST /api/auth/login
+   ├─ ✅ Exitoso → Guardar token en localStorage
+   │           → Redirigir a dashboard
+   └─ ❌ Error → Mostrar "Credenciales inválidas"
+
+
+FLUJO 2: ACCEDER A ENDPOINT PROTEGIDO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Usuario hace clic en "Ver Roles"
+   ├─ Frontend verifica si tiene token
+   │  ├─ No → Redirigir a login
+   │  └─ Sí → Continuar
+   
+2. Frontend GET /api/admin/roles
+   ├─ Headers: Authorization: Bearer {token}
+   
+3. Servidor valida:
+   ├─ ¿Token válido?
+   │  └─ No → 401 Unauthorized
+   ├─ ¿Usuario autenticado?
+   │  └─ No → 401 Unauthorized
+   ├─ ¿Es SuperAdmin?
+   │  └─ No → 403 Forbidden
+   └─ Sí → Retorna lista de roles
+
+4. Frontend:
+   ├─ 401 → Limpiar token y redirigir a login
+   ├─ 403 → Mostrar "No tienes permisos"
+   └─ 200 → Mostrar lista de roles
+
+
+FLUJO 3: CREAR RECURSO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Admin completa formulario de nuevo cargo
+   └─ nombre_cargo: "Coordinador"
+
+2. Frontend POST /api/admin/cargos
+   ├─ Body: {nombre_cargo: "Coordinador"}
+   ├─ Headers: Authorization: Bearer {token}
+
+3. Servidor:
+   ├─ Valida token ✓
+   ├─ Verifica si es Admin ✓
+   ├─ Valida datos
+   │  ├─ nombre_cargo requerido? ✓
+   │  ├─ nombre_cargo único? ✓
+   │  └─ Largo máximo 100? ✓
+   └─ Crea cargo en BD
+
+4. Frontend recibe respuesta (201):
+   ├─ Mostrar "Cargo creado exitosamente"
+   ├─ Agregar a tabla de cargos
+   ├─ Limpiar formulario
+   └─ Cerrar modal
+
+
+═══════════════════════════════════════════════════════════════════════════════
+7. EJEMPLOS DE CÓDIGO (JavaScript/React)
+═══════════════════════════════════════════════════════════════════════════════
+
+SERVICE DE API (api.js):
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+// Archivo: src/services/api.js
+
+const BASE_URL = 'http://localhost:8000/api';
+
+const getHeaders = (includeAuth = true) => {
+  const headers = {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json'
+  };
+  
+  if (includeAuth) {
+    const token = localStorage.getItem('auth_token');
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+  }
+  
+  return headers;
+};
+
+export const api = {
+  // AUTENTICACIÓN
+  register: (userData) => 
+    fetch(`${BASE_URL}/auth/register`, {
+      method: 'POST',
+      headers: getHeaders(false),
+      body: JSON.stringify(userData)
+    }).then(r => r.json()),
+  
+  login: (email, contraseña) =>
+    fetch(`${BASE_URL}/auth/login`, {
+      method: 'POST',
+      headers: getHeaders(false),
+      body: JSON.stringify({ email, contraseña })
+    }).then(r => r.json()),
+  
+  logout: () =>
+    fetch(`${BASE_URL}/auth/logout`, {
+      method: 'POST',
+      headers: getHeaders(true)
+    }).then(r => r.json()),
+  
+  getCurrentUser: () =>
+    fetch(`${BASE_URL}/auth/me`, {
+      headers: getHeaders(true)
+    }).then(r => r.json()),
+  
+  // ROLES (SuperAdmin)
+  getRoles: () =>
+    fetch(`${BASE_URL}/admin/roles`, {
+      headers: getHeaders(true)
+    }).then(r => r.json()),
+  
+  createRole: (nombre_rol) =>
+    fetch(`${BASE_URL}/admin/roles`, {
+      method: 'POST',
+      headers: getHeaders(true),
+      body: JSON.stringify({ nombre_rol })
+    }).then(r => r.json()),
+  
+  // CARGOS (Admin+)
+  getCargos: () =>
+    fetch(`${BASE_URL}/admin/cargos`, {
+      headers: getHeaders(true)
+    }).then(r => r.json()),
+  
+  createCargo: (nombre_cargo) =>
+    fetch(`${BASE_URL}/admin/cargos`, {
+      method: 'POST',
+      headers: getHeaders(true),
+      body: JSON.stringify({ nombre_cargo })
+    }).then(r => r.json()),
+  
+  // DEPARTAMENTOS
+  getDepartamentos: () =>
+    fetch(`${BASE_URL}/departamentos`, {
+      headers: getHeaders(true)
+    }).then(r => r.json()),
+  
+  getAdminDepartamentos: () =>
+    fetch(`${BASE_URL}/admin/departamentos`, {
+      headers: getHeaders(true)
+    }).then(r => r.json()),
+  
+  createDepartamento: (data) =>
+    fetch(`${BASE_URL}/admin/departamentos`, {
+      method: 'POST',
+      headers: getHeaders(true),
+      body: JSON.stringify(data)
+    }).then(r => r.json()),
+};
+
+
+COMPONENTE DE LOGIN (React):
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+// Archivo: src/pages/Login.jsx
+
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api } from '../services/api';
+
+export default function Login() {
+  const [email, setEmail] = useState('');
+  const [contraseña, setContraseña] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+  
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    
+    try {
+      const response = await api.login(email, contraseña);
+      
+      if (response.success) {
+        // Guardar token
+        localStorage.setItem('auth_token', response.data.access_token);
+        localStorage.setItem('user_role', response.data.usuario.rol);
+        localStorage.setItem('user_id', response.data.usuario.id_usuario);
+        
+        // Redirigir al dashboard
+        navigate('/dashboard');
+      } else {
+        setError(response.message || 'Error al iniciar sesión');
+      }
+    } catch (err) {
+      setError('Error de conexión: ' + err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  return (
+    <div className="login-container">
+      <h1>Iniciar Sesión</h1>
+      
+      {error && <div className="alert alert-danger">{error}</div>}
+      
+      <form onSubmit={handleSubmit}>
+        <div className="form-group">
+          <label>Email:</label>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </div>
+        
+        <div className="form-group">
+          <label>Contraseña:</label>
+          <input
+            type="password"
+            value={contraseña}
+            onChange={(e) => setContraseña(e.target.value)}
+            required
+          />
+        </div>
+        
+        <button type="submit" disabled={loading}>
+          {loading ? 'Cargando...' : 'Entrar'}
+        </button>
+      </form>
+      
+      <p>¿No tienes cuenta? <a href="/register">Registrate</a></p>
+    </div>
+  );
+}
+
+
+COMPONENTE DE PROTECCIÓN DE RUTAS:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+// Archivo: src/components/ProtectedRoute.jsx
+
+import { Navigate } from 'react-router-dom';
+
+export default function ProtectedRoute({ 
+  component: Component, 
+  requiredRole = null 
+}) {
+  const token = localStorage.getItem('auth_token');
+  const userRole = localStorage.getItem('user_role');
+  
+  if (!token) {
+    return <Navigate to="/login" />;
+  }
+  
+  if (requiredRole && userRole !== requiredRole) {
+    return <Navigate to="/unauthorized" />;
+  }
+  
+  return <Component />;
+}
+
+// Uso en App.jsx:
+<Route
+  path="/admin/roles"
+  element={
+    <ProtectedRoute 
+      component={RolesPage} 
+      requiredRole="SuperAdmin"
+    />
+  }
+/>
+
+
+═══════════════════════════════════════════════════════════════════════════════
+8. CHECKLIST DE IMPLEMENTACIÓN
+═══════════════════════════════════════════════════════════════════════════════
+
+CONFIGURACIÓN INICIAL:
+- [ ] Crear archivo de configuración de API (base URL, headers)
+- [ ] Crear servicio/cliente HTTP (axios, fetch, etc)
+- [ ] Configurar interceptores para agregar token automáticamente
+- [ ] Crear función para manejar errores globales
+
+AUTENTICACIÓN:
+- [ ] Implementar pantalla de registro
+  - [ ] Validar formulario en cliente
+  - [ ] Enviar POST /api/auth/register
+  - [ ] Mostrar errores de validación
+  
+- [ ] Implementar pantalla de login
+  - [ ] Validar formulario en cliente
+  - [ ] Enviar POST /api/auth/login
+  - [ ] Guardar token en localStorage
+  - [ ] Redirigir a dashboard
+  
+- [ ] Implementar logout
+  - [ ] Llamar POST /api/auth/logout
+  - [ ] Limpiar localStorage
+  - [ ] Redirigir a login
+
+PROTECCIÓN DE RUTAS:
+- [ ] Crear componente ProtectedRoute
+- [ ] Verificar token antes de acceder
+- [ ] Verificar rol si es necesario
+- [ ] Redirigir si no tiene permisos
+
+VISTAS PRINCIPALES:
+- [ ] Dashboard (accesible para todos)
+- [ ] Perfil de usuario (GET /api/auth/me)
+- [ ] Panel de Administración (solo Admin+)
+  - [ ] Gestión de Cargos
+  - [ ] Gestión de Departamentos
+  - [ ] Gestión de Espacios
+  - [ ] Gestión de Horarios
+  
+- [ ] Panel de SuperAdmin (solo SuperAdmin)
+  - [ ] Gestión de Roles
+  - [ ] Gestión de Permisos
+  - [ ] Asignar permisos a roles
+
+MANEJO DE ERRORES:
+- [ ] Mostrar mensajes de validación
+- [ ] Manejar tokens expirados (401)
+- [ ] Manejar permisos insuficientes (403)
+- [ ] Mostrar errores del servidor (500)
+- [ ] Logging de errores para debugging
+
+SEGURIDAD:
+- [ ] No guardar contraseñas en cliente
+- [ ] HTTPS en producción
+- [ ] Validación en servidor (que ya existe)
+- [ ] CORS configurado correctamente
+- [ ] Rate limiting en cliente (optional)
+
+TESTING:
+- [ ] Probar cada endpoint con Postman/Insomnia
+- [ ] Verificar errores 401, 403, 422, 500
+- [ ] Probar con diferentes roles
+- [ ] Probar token expirado
+
+
+═══════════════════════════════════════════════════════════════════════════════
+RESUMEN RÁPIDO
+═══════════════════════════════════════════════════════════════════════════════
+
+✅ RECUERDA:
+
+1. Siempre incluir token en header Authorization: Bearer {token}
+2. Verificar response.success antes de usar data
+3. Manejar errores 401 limpiando token y redirigiendo
+4. Validar permisos por rol antes de mostrar UI
+5. Mostrar mensajes de error amigables al usuario
+6. Guardar token en localStorage o sessionStorage
+7. Limpiar token en logout
+8. Base URL correcta según ambiente (dev/prod)
+
+❌ NO HAGAS:
+
+1. Guardar contraseñas en cliente
+2. Exponer token en URLs o logs públicos
+3. Confiar solo en validación del cliente
+4. Olvidar manejar errores de red
+5. Reutilizar tokens entre navegadores
+6. Guardar datos sensibles en localStorage sin encriptación
+
+═══════════════════════════════════════════════════════════════════════════════
+FIN - GUÍA PARA FRONTEND
+═══════════════════════════════════════════════════════════════════════════════

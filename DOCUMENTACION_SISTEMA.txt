@@ -1,0 +1,553 @@
+╔═══════════════════════════════════════════════════════════════════════════════╗
+║            DOCUMENTACIÓN COMPLETA DEL SISTEMA DE ROLES Y PERMISOS             ║
+║                                                                               ║
+║  Proyecto: Sistema de Gestión Universitaria                                  ║
+║  Versión: 1.1                                                                 ║
+║  Framework: Laravel 11                                                        ║
+║  Base de Datos: PostgreSQL                                                    ║
+║  Autenticación: Laravel Sanctum                                               ║
+╚═══════════════════════════════════════════════════════════════════════════════╝
+
+
+═══════════════════════════════════════════════════════════════════════════════
+1. ESTRUCTURA DE LA BASE DE DATOS
+═══════════════════════════════════════════════════════════════════════════════
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLA: usuarios                                                             │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ - id_usuario (PK)                                                            │
+│ - nombres_completos                                                          │
+│ - email (UNIQUE)                                                             │
+│ - tipo_identificacion (cedula, pasaporte, extranjeria)                      │
+│ - identificacion (UNIQUE)                                                    │
+│ - telefono                                                                   │
+│ - contraseña (hasheada con bcrypt)                                          │
+│ - activo (boolean, default: true)                                           │
+│ - id_cargo (FK → cargos, obligatorio)                                       │
+│ - id_departamento (FK → departamentos, obligatorio)                         │
+│ - remember_token (para recordar login)                                      │
+│ - fecha_creacion, fecha_actualizacion, fecha_eliminacion (soft delete)      │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLA: cargos                                                                │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ - id_cargo (PK)                                                              │
+│ - nombre_cargo (string, UNIQUE) - Ej: "Usuario", "Administrador"           │
+│ - activo (boolean)                                                           │
+│ - fecha_creacion, fecha_actualizacion, fecha_eliminacion (soft delete)      │
+│                                                                              │
+│ RELACIÓN: 1 cargo → Muchos usuarios (1:N)                                  │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLA: departamentos                                                         │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ - id_departamento (PK)                                                       │
+│ - nombre_departamento (string, UNIQUE)                                       │
+│ - nomenclatura (string, max 10, UNIQUE) - Ej: "ING", "MED"                │
+│ - activo (boolean)                                                           │
+│ - fecha_creacion, fecha_actualizacion, fecha_eliminacion (soft delete)      │
+│                                                                              │
+│ RELACIÓN: 1 departamento → Muchos usuarios (1:N)                           │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLA: rols (Roles del Sistema)                                              │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ - id_rol (PK)                                                                │
+│ - nombre_rol (string, UNIQUE) - Valores: SuperAdmin, Administrador, Usuario │
+│ - fecha_creacion, fecha_actualizacion, fecha_eliminacion (soft delete)      │
+│                                                                              │
+│ ⚠️  IMPORTANTE: No confundir con "cargos"                                   │
+│    - CARGO: Posición laboral (Ej: "Profesor", "Secretario")                 │
+│    - ROL: Permiso en el sistema (Ej: "SuperAdmin", "Administrador")        │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLA: permisos                                                              │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ - id_permiso (PK)                                                            │
+│ - nombre_permiso (string, UNIQUE) - Ej: "crear_roles", "editar_usuarios"   │
+│ - fecha_creacion, fecha_actualizacion, fecha_eliminacion (soft delete)      │
+│                                                                              │
+│ RELACIÓN: N:M con rols (a través de rol_permisos)                         │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLA: usuario_rols (Tabla Intermedia)                                       │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ - id_usuario_rol (PK)                                                        │
+│ - id_usuario (FK → usuarios)                                                 │
+│ - id_rol (FK → rols)                                                         │
+│ - fecha_creacion, fecha_actualizacion, fecha_eliminacion (soft delete)      │
+│                                                                              │
+│ PROPÓSITO: Tabla intermedia para relación N:M entre usuarios y roles       │
+│ VENTAJA: Un usuario puede tener múltiples roles (aunque actualmente usa 1) │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLA: rol_permisos (Tabla Intermedia)                                       │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ - id_rol_permiso (PK)                                                        │
+│ - id_rol (FK → rols)                                                         │
+│ - id_permiso (FK → permisos)                                                 │
+│ - fecha_creacion, fecha_actualizacion, fecha_eliminacion (soft delete)      │
+│                                                                              │
+│ PROPÓSITO: Define qué permisos tiene cada rol                              │
+│ EJEMPLO: Rol "SuperAdmin" tiene permisos: crear_roles, editar_permisos...  │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+
+═══════════════════════════════════════════════════════════════════════════════
+2. JERARQUÍA DE ROLES Y PERMISOS
+═══════════════════════════════════════════════════════════════════════════════
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                            SuperAdmin (ID: 3)                                │
+├──────────────────────────────────────────────────────────────────────────────┤
+│ ✅ PERMISOS EXCLUSIVOS (Solo SuperAdmin):                                   │
+│    • Crear, editar, eliminar ROLES                                          │
+│    • Crear, editar, eliminar PERMISOS                                       │
+│    • Asignar permisos a roles                                               │
+│    • Ver/editar configuración del sistema                                   │
+│                                                                              │
+│ ✅ PERMISOS HEREDADOS (Como Administrador):                                 │
+│    • Crear, editar, eliminar: Cargos, Departamentos, Espacios, Mobiliarios│
+│    • Crear, editar, eliminar: Eventos Internos, Usuarios                   │
+│                                                                              │
+│ Usuario actual: admin@universidad.edu.co                                    │
+│ Contraseña: admin123                                                        │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                       Administrador (ID: 2)                                  │
+├──────────────────────────────────────────────────────────────────────────────┤
+│ ✅ PERMISOS:                                                                 │
+│    • Ver y gestionar: Cargos                                                │
+│    • Ver y gestionar: Departamentos                                         │
+│    • Ver y gestionar: Espacios                                              │
+│    • Ver y gestionar: Mobiliarios                                           │
+│    • Ver y gestionar: Eventos Internos                                      │
+│    • Ver y gestionar: Usuarios                                              │
+│                                                                              │
+│ ❌ NO PUEDEN:                                                                │
+│    • Acceder a Roles o Permisos                                             │
+│    • Cambiar estructura del sistema                                         │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                         Usuario Normal (ID: 1)                               │
+├──────────────────────────────────────────────────────────────────────────────┤
+│ ✅ PERMISOS:                                                                 │
+│    • Ver horarios disponibles                                               │
+│    • Crear solicitudes de espacios                                          │
+│    • Ver su perfil                                                          │
+│                                                                              │
+│ ❌ NO PUEDEN:                                                                │
+│    • Acceder a ningún endpoint administrativo                               │
+│    • Ver información de otros usuarios                                      │
+│    • Crear o editar datos administrativos                                   │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+═══════════════════════════════════════════════════════════════════════════════
+3. COMPONENTES DEL SISTEMA DE AUTENTICACIÓN
+═══════════════════════════════════════════════════════════════════════════════
+
+📁 app/Helpers/RoleHelper.php
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ CLASE: RoleHelper (Utilidades de verificación de roles)                     │
+│                                                                              │
+│ MÉTODOS ESTÁTICOS:                                                           │
+│                                                                              │
+│ 1. hasRole($roleName)                                                       │
+│    - Verifica si el usuario autenticado tiene un rol específico            │
+│    - Retorna: boolean                                                       │
+│    - Ejemplo: RoleHelper::hasRole('SuperAdmin')                            │
+│                                                                              │
+│ 2. isAdmin()                                                                │
+│    - Verifica si el usuario es Administrador O SuperAdmin                  │
+│    - Retorna: boolean                                                       │
+│    - USO: Control de acceso a endpoints administrativos generales          │
+│                                                                              │
+│ 3. isSuperAdmin()                                                           │
+│    - Verifica si el usuario es SOLO SuperAdmin                             │
+│    - Retorna: boolean                                                       │
+│    - USO: Control de acceso a funciones críticas del sistema               │
+│                                                                              │
+│ 4. canAdmin()                                                               │
+│    - Verifica si el usuario puede hacer tareas de admin                    │
+│    - Retorna: isSuperAdmin() || isAdmin()                                  │
+│    - USO: Alias para isAdmin()                                             │
+│                                                                              │
+│ CÓMO FUNCIONA INTERNAMENTE:                                                 │
+│ 1. Obtiene el usuario autenticado: Auth::user()                            │
+│ 2. Busca el registro más reciente en tabla usuario_rols                    │
+│ 3. Obtiene el rol asociado de la tabla rols                                │
+│ 4. Compara el nombre_rol con el parámetro                                  │
+│                                                                              │
+│ VENTAJA: Centralizado - cambios aquí se reflejan en toda la app           │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+📁 app/Models/Usuario.php
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ MODELO: Usuario (Modelo base de autenticación)                              │
+│                                                                              │
+│ CARACTERÍSTICAS:                                                             │
+│ - Extends: Authenticatable (para autenticación con Sanctum)                 │
+│ - Traits: HasApiTokens, Notifiable, SoftDeletes                            │
+│                                                                              │
+│ RELACIONES:                                                                  │
+│ 1. cargo() → Belongs to Cargo (1:N inversa)                                │
+│ 2. departamento() → Belongs to Departamento (1:N inversa)                  │
+│ 3. solicitudes() → Has Many Solicitud (1:N)                                │
+│ 4. roles() → Has Many Through UsuarioRol > Rol                             │
+│ 5. usuarioRols() → Has Many UsuarioRol                                     │
+│ 6. rolActivo() → Has One Through (obtiene rol más reciente)               │
+│                                                                              │
+│ MÉTODOS CUSTOMIZADOS:                                                       │
+│ - hasRole($roleName): Verifica si usuario tiene rol específico             │
+│ - hasPermission($permisoName): Verifica si usuario tiene permiso           │
+│                                                                              │
+│ CAMPOS PERSONALIZADOS DE AUTENTICACIÓN:                                     │
+│ - getAuthIdentifierName(): Devuelve 'id_usuario'                           │
+│ - getAuthPasswordName(): Devuelve 'contraseña'                             │
+│ - Hasheo automático de contraseña en setter                                │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+📁 app/Http/Controllers/AuthController.php
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ CONTROLADOR: Autenticación (Login y Register)                               │
+│                                                                              │
+│ MÉTODO: register()                                                           │
+│ ├─ Valida entrada (email único, identificación única)                      │
+│ ├─ Obtiene o crea cargo "Usuario" por defecto                             │
+│ ├─ Obtiene o crea departamento "General" por defecto                       │
+│ ├─ Crea usuario con valores por defecto                                    │
+│ └─ Retorna datos del usuario creado (201)                                  │
+│                                                                              │
+│ MÉTODO: login()                                                              │
+│ ├─ Valida email y contraseña                                               │
+│ ├─ Verifica credenciales con Hash::check()                                 │
+│ ├─ Crea token Sanctum de 30 días                                           │
+│ └─ Retorna token + información del usuario (200)                           │
+│                                                                              │
+│ MÉTODO: me()                                                                │
+│ ├─ Retorna información del usuario autenticado                             │
+│ └─ Incluye rol actual                                                       │
+│                                                                              │
+│ MÉTODO: logout()                                                             │
+│ ├─ Revoca todos los tokens del usuario                                     │
+│ └─ Retorna confirmación                                                     │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+═══════════════════════════════════════════════════════════════════════════════
+4. CONTROLADORES ADMINISTRATIVOS
+═══════════════════════════════════════════════════════════════════════════════
+
+📋 PATRÓN GENERAL EN TODOS LOS CONTROLADORES:
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ ESTRUCTURA TÍPICA:                                                           │
+│                                                                              │
+│ public function index()                                                     │
+│ {                                                                            │
+│     // 1. Verificar autenticación                                           │
+│     if (!Auth::check()) {                                                   │
+│         return response()->json(['error' => 'No autenticado'], 401);       │
+│     }                                                                        │
+│                                                                              │
+│     // 2. Verificar permisos de rol                                         │
+│     if (!$this->isAdmin()) {                                                │
+│         return response()->json(['error' => 'Acceso denegado'], 403);      │
+│     }                                                                        │
+│                                                                              │
+│     // 3. Obtener datos con relaciones                                      │
+│     $items = Model::with('relations')->orderBy(...)->get();               │
+│                                                                              │
+│     // 4. Retornar respuesta JSON                                           │
+│     return response()->json([...], 200);                                    │
+│ }                                                                            │
+│                                                                              │
+│ public function store(Request $request)                                     │
+│ {                                                                            │
+│     // 1. Verificar permisos                                                │
+│     if (!$this->isSuperAdmin()) { // o isAdmin() según tipo de controlador │
+│         return response()->json(['error' => 'Acceso denegado'], 403);      │
+│     }                                                                        │
+│                                                                              │
+│     // 2. Validar entrada                                                   │
+│     $validator = Validator::make($request->all(), Model::rules());        │
+│     if ($validator->fails()) {                                              │
+│         return response()->json([...], 422);                                │
+│     }                                                                        │
+│                                                                              │
+│     // 3. Crear y retornar                                                  │
+│     try {                                                                    │
+│         $item = Model::create([...]);                                       │
+│         return response()->json([...], 201);                                │
+│     } catch (\Exception $e) {                                               │
+│         return response()->json(['error' => $e->getMessage()], 500);       │
+│     }                                                                        │
+│ }                                                                            │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+🎯 CONTROLADORES Y SUS RESTRICCIONES:
+
+┌─────────────────────────┬──────────────────┬────────────────────────────────┐
+│ Controlador             │ Restricción      │ Operaciones                    │
+├─────────────────────────┼──────────────────┼────────────────────────────────┤
+│ RolController           │ isSuperAdmin()   │ CRUD de roles                  │
+│ PermisoController       │ isSuperAdmin()   │ CRUD de permisos               │
+│ CargoController         │ isAdmin()        │ CRUD de cargos                 │
+│ DepartamentoController  │ isAdmin()        │ CRUD de departamentos          │
+│ EspacioController       │ isAdmin()        │ CRUD de espacios               │
+│ MobiliarioController    │ isAdmin()        │ CRUD de mobiliarios            │
+│ EventoInternoController │ isAdmin()        │ CRUD de eventos                │
+│ HorarioController       │ Auth::check()    │ CRUD (cualquier autenticado)   │
+│ UserManagementController│ isAdmin()        │ Ver/editar usuarios            │
+└─────────────────────────┴──────────────────┴────────────────────────────────┘
+
+
+═══════════════════════════════════════════════════════════════════════════════
+5. RUTAS DE LA API
+═══════════════════════════════════════════════════════════════════════════════
+
+🔓 PÚBLICAS (Sin autenticación):
+  POST   /api/auth/register              - Registrar nuevo usuario
+  POST   /api/auth/login                 - Iniciar sesión
+  GET    /api/test                       - Prueba de API
+
+🔐 PROTEGIDAS PÚBLICAS (Cualquier usuario autenticado):
+  POST   /api/auth/logout                - Cerrar sesión
+  GET    /api/auth/me                    - Obtener datos del usuario actual
+  GET    /api/horarios                   - Ver horarios disponibles
+  GET    /api/horarios/{id}              - Ver horario específico
+  GET    /api/departamentos              - Ver departamentos activos
+  GET    /api/departamentos/{id}         - Ver departamento específico
+
+🔐 PROTEGIDAS ADMIN (SuperAdmin + Administrador):
+  GET    /api/admin/users                - Ver todos los usuarios
+  GET    /api/admin/cargos               - Ver cargos
+  POST   /api/admin/cargos               - Crear cargo
+  GET    /api/admin/departamentos        - Ver todos los departamentos
+  POST   /api/admin/departamentos        - Crear departamento
+  GET    /api/admin/espacios             - Ver espacios
+  POST   /api/admin/espacios             - Crear espacio
+  GET    /api/admin/mobiliarios          - Ver mobiliarios
+  POST   /api/admin/mobiliarios          - Crear mobiliario
+  GET    /api/admin/eventos-internos     - Ver eventos internos
+  POST   /api/admin/eventos-internos     - Crear evento interno
+
+🔐 PROTEGIDAS SUPERADMIN ONLY:
+  GET    /api/admin/roles                - Ver roles
+  POST   /api/admin/roles                - Crear rol
+  PUT    /api/admin/roles/{id}           - Editar rol
+  DELETE /api/admin/roles/{id}           - Eliminar rol
+  POST   /api/admin/roles/{id}/permisos  - Asignar permisos a rol
+  GET    /api/admin/permisos             - Ver permisos
+  POST   /api/admin/permisos             - Crear permiso
+  PUT    /api/admin/permisos/{id}        - Editar permiso
+  DELETE /api/admin/permisos/{id}        - Eliminar permiso
+
+
+═══════════════════════════════════════════════════════════════════════════════
+6. FLUJO DE AUTENTICACIÓN
+═══════════════════════════════════════════════════════════════════════════════
+
+REGISTRO:
+  Usuario llena formulario
+       ↓
+  POST /api/auth/register
+       ↓
+  AuthController valida datos
+       ↓
+  Crea o busca Cargo "Usuario"
+       ↓
+  Crea o busca Departamento "General"
+       ↓
+  Crea usuario en tabla usuarios
+       ↓
+  Asigna rol "Usuario" automáticamente en usuario_rols
+       ↓
+  Retorna datos del usuario (201 Created)
+
+LOGIN:
+  Usuario ingresa email y contraseña
+       ↓
+  POST /api/auth/login
+       ↓
+  AuthController valida formato
+       ↓
+  Busca usuario por email
+       ↓
+  Verifica contraseña con Hash::check()
+       ↓
+  Crea token Sanctum (30 días)
+       ↓
+  Retorna token + información del usuario (200 OK)
+
+USAR ENDPOINT PROTEGIDO:
+  Cliente envía petición con header:
+  Authorization: Bearer {token}
+       ↓
+  Middleware auth:sanctum valida token
+       ↓
+  Si válido → Auth::check() = true
+  Si inválido → 401 Unauthorized
+       ↓
+  Si válido, controlador verifica rol
+       ↓
+  Si rol correcto → Ejecutar operación (200, 201, etc)
+  Si rol incorrecto → 403 Forbidden
+       ↓
+  Retorna respuesta JSON
+
+
+═══════════════════════════════════════════════════════════════════════════════
+7. CONFIGURACIÓN IMPORTANTE
+═══════════════════════════════════════════════════════════════════════════════
+
+📄 config/sanctum.php:
+  'expiration' => 43200,  // Tokens expiran en 43,200 minutos (30 días)
+
+📄 .env:
+  APP_URL=http://127.0.0.1:8000
+  DB_CONNECTION=pgsql
+  DB_HOST=127.0.0.1
+  DB_PORT=5432
+  DB_DATABASE=universidad
+  DB_USERNAME=postgres
+  DB_PASSWORD=...
+
+📄 routes/api.php:
+  - Grupo protegido con middleware 'auth:sanctum'
+  - Rutas organizadas por prefijo (/admin/*, /auth/*, etc)
+  - Cada ruta llamada a controlador específico
+
+
+═══════════════════════════════════════════════════════════════════════════════
+8. VALIDACIONES Y REGLAS
+═══════════════════════════════════════════════════════════════════════════════
+
+CADA MODELO TIENE MÉTODO rules() QUE DEFINE VALIDACIONES:
+
+Usuario:
+  - nombres_completos: requerido, string, máx 255
+  - email: requerido, email único
+  - identificacion: requerido, único, máx 255
+  - contraseña: requerido, mínimo 8 caracteres
+  - id_cargo: debe existir en tabla cargos
+  - id_departamento: debe existir en tabla departamentos
+
+Rol:
+  - nombre_rol: requerido, string, máx 50, único
+
+Permiso:
+  - nombre_permiso: requerido, string, máx 100, único
+
+Cargo:
+  - nombre_cargo: requerido, string, máx 100, único
+
+Departamento:
+  - nombre_departamento: requerido, string, máx 150, único
+  - nomenclatura: requerido, string, máx 10, único
+  - activo: booleano
+
+
+═══════════════════════════════════════════════════════════════════════════════
+9. SEGURIDAD
+═══════════════════════════════════════════════════════════════════════════════
+
+✅ IMPLEMENTADO:
+  ✓ Contraseñas hasheadas con bcrypt
+  ✓ Tokens Sanctum con expiración (30 días)
+  ✓ Validación de permisos por rol en cada endpoint
+  ✓ Soft deletes (borrado lógico, no físico)
+  ✓ Verificación de autenticación antes de acceso
+  ✓ SQL inyection protection (Eloquent ORM)
+  ✓ CORS configurado
+  ✓ Respuestas JSON estructuradas con códigos HTTP apropiados
+
+⚠️  IMPORTANTE:
+  - SuperAdmin es la única autoridad sobre roles y permisos
+  - Administrador NO puede cambiar estructura de permisos
+  - Usuario Normal solo ve información pública y su perfil
+  - Todos los cambios se registran con timestamps
+
+
+═══════════════════════════════════════════════════════════════════════════════
+10. CÓMO USAR EL SISTEMA
+═══════════════════════════════════════════════════════════════════════════════
+
+1. REGISTRARSE:
+   POST /api/auth/register
+   Body: {
+     "nombres_completos": "Juan Pérez",
+     "email": "juan@email.com",
+     "tipo_identificacion": "cedula",
+     "identificacion": "12345678",
+     "telefono": "3001234567",
+     "contraseña": "Password123",
+     "contraseña_confirmation": "Password123"
+   }
+   
+   Respuesta: {
+     "success": true,
+     "message": "Usuario registrado exitosamente",
+     "data": {
+       "usuario": {
+         "id_usuario": 5,
+         "nombres_completos": "Juan Pérez",
+         "email": "juan@email.com",
+         "cargo": "Usuario",
+         "activo": true
+       }
+     }
+   }
+
+2. INICIAR SESIÓN:
+   POST /api/auth/login
+   Body: {
+     "email": "juan@email.com",
+     "contraseña": "Password123"
+   }
+   
+   Respuesta: {
+     "success": true,
+     "token": "13|dnQ6oPesrZUu2NMWPdaBQkVcPPk...",
+     "data": { ... }
+   }
+
+3. USAR TOKEN EN PETICIONES:
+   GET /api/horarios
+   Header: Authorization: Bearer 13|dnQ6oPesrZUu2NMWPdaBQkVcPPk...
+
+4. VER INFORMACIÓN DEL USUARIO:
+   GET /api/auth/me
+   Header: Authorization: Bearer {token}
+
+5. CERRAR SESIÓN:
+   POST /api/auth/logout
+   Header: Authorization: Bearer {token}
+
+
+═══════════════════════════════════════════════════════════════════════════════
+RESUMEN
+═══════════════════════════════════════════════════════════════════════════════
+
+El sistema utiliza un modelo de roles y permisos flexible basado en:
+
+1. CARGOS: Posiciones laborales (Profesor, Secretario, etc)
+2. ROLES: Permisos en el sistema (SuperAdmin, Administrador, Usuario)
+3. PERMISOS: Acciones específicas que se asignan a roles
+4. USUARIOS_ROLS: Tabla intermedia que relaciona usuarios con roles
+5. ROL_PERMISOS: Tabla intermedia que define qué puede hacer cada rol
+
+La autenticación utiliza Laravel Sanctum con tokens de 30 días de duración.
+Cada petición es validada por: autenticación → rol → permisos específicos.
+
+═══════════════════════════════════════════════════════════════════════════════
